@@ -1,0 +1,28 @@
+CRUCE DE RECUERDOS - juego + editor de cartas (GitHub Pages)
+
+ARCHIVOS (súbelos juntos a la raíz del repositorio)
+- index.html  : el juego
+- editor.html : editor de cartas en el mapa (genera cartas.csv)
+- cartas.csv  : tus cartas
+- calles.json : tus calles (el que genera 03_crear_editor.R en salida/calles.json)
+
+PUBLICAR
+1. En github.com crea un repositorio (público).
+2. Add file > Upload files: sube los cuatro archivos > Commit changes.
+3. Settings > Pages > Source: "Deploy from a branch" > main / (root) > Save.
+4. En 1-2 minutos: https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/  (juego)
+                    https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/editor.html  (editor)
+
+CAMBIAR CARTAS
+1. Abre editor.html (carga solo las cartas de cartas.csv del repositorio).
+2. Edita en el mapa y toca "Ver y guardar CSV" > "Descargar cartas.csv".
+3. En GitHub: Add file > Upload files > sube ese cartas.csv (mismo nombre) > Commit.
+4. Espera 1-2 minutos y recarga el juego.
+El editor guarda tu avance en tu navegador; si ya tienes cartas guardadas ahí, no vuelve a cargar el cartas.csv del repositorio (usa "Abrir cartas.csv" o "Empezar en blanco").
+
+CAMBIAR CALLES
+- Sube calles.json nuevo con el mismo nombre. Lo usan el juego y el editor.
+
+JUGAR
+- La narradora abre el enlace, escribe su nombre y toca "Crear sala". Los demás ponen su nombre y el código de 4 letras.
+- La sala vive en el navegador de la narradora: debe dejar la página abierta durante la partida.

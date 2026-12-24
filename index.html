@@ -71,7 +71,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .big{font-size:28px;font-family:var(--display);font-weight:700}
 .podium li{padding:6px 0;font-size:18px}
 @media (max-width:820px){.main{flex-direction:column}.mapwrap{flex:none;height:52vh}.side{width:100%;flex:1;border-left:0;border-top:1px solid var(--line)}}
-</style>
+.fdet{border:1px solid rgba(241,234,215,.25);border-radius:10px;margin:8px 0;padding:0 10px;background:rgba(241,234,215,.05)}.fdet summary{cursor:pointer;padding:10px 0;font-weight:600}.fdet[open] summary{border-bottom:1px solid rgba(241,234,215,.15);margin-bottom:6px}.fdet table{margin-bottom:8px}.scrollx{overflow-x:auto}</style>
 </head>
 <body>
 
@@ -556,10 +556,39 @@ function pReveal(){var c=carta(),h=encabezado()+cartaHtml(c,false),mult=esDorada
   if(esHost())h+='<button class="btn primary block" id="btnSig">'+(S.ronda>=total()?'Ver resultado final':'Siguiente ronda')+'</button>';
   else h+='<p class="status">Esperando a la narradora\u2026</p>';
   return h+marcador()}
+/* Tablas desplegables al terminar el juego */
+var DET_OPEN={};document.addEventListener('toggle',function(e){var k=e.target&&e.target.getAttribute&&e.target.getAttribute('data-k');if(k)DET_OPEN[k]=e.target.open},true);
+function detallesFin(ps){
+  var tipos=['Lugar','Cruce','Ruta'],rondas=[],r,id,rs,j;
+  for(r=1;r<=S.ronda;r++){var c=S.deck[(S.usadas||[])[r-1]];if(!c)continue;var cel={};var hay=false;
+    ps.forEach(function(p){var x=RESP[rid(r,p.pid)];if(x&&x.puntos!=null){hay=true;cel[p.pid]=x}});
+    if(hay)rondas.push({r:r,c:c,cel:cel})}
+  if(!rondas.length)return '';
+  function det(k,tit,body){return '<details data-k="'+k+'"'+(DET_OPEN[k]?' open':'')+' class="fdet"><summary>'+tit+'</summary>'+body+'</details>'}
+  // 1) por ronda
+  var t1='<div class="scrollx"><table><thead><tr><th>Ronda</th>'+ps.map(function(p){return '<th class="n">'+dot(p)+esc(p.nombre)+'</th>'}).join('')+'</tr></thead><tbody>'+
+    rondas.map(function(o){var dor=o.c.d||o.r===total();return '<tr><td>'+o.r+' \u00b7 '+esc(o.c.t)+(dor?' \u2605':'')+'<br><span class="muted" style="font-size:12px">'+esc(String(o.c.p||'').slice(0,44))+'</span></td>'+
+      ps.map(function(p){var x=o.cel[p.pid];if(!x)return '<td class="n">\u2014</td>';var tot=(x.puntos||0)+(x.extra||0);return '<td class="n"><b>'+tot+'</b>'+(x.extra?'<br><span class="muted" style="font-size:11px">+1 palabra</span>':'')+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
+  // 2) por tipo de carta
+  var ac={};ps.forEach(function(p){ac[p.pid]={Lugar:0,Cruce:0,Ruta:0,palabra:0}});
+  rondas.forEach(function(o){ps.forEach(function(p){var x=o.cel[p.pid];if(!x)return;ac[p.pid][o.c.t]=(ac[p.pid][o.c.t]||0)+(x.puntos||0);ac[p.pid].palabra+=(x.extra||0)})});
+  var t2='<div class="scrollx"><table><thead><tr><th>Jugadora</th><th class="n">Lugar</th><th class="n">Cruce</th><th class="n">Ruta</th><th class="n">Palabra</th><th class="n">Total</th></tr></thead><tbody>'+
+    ps.map(function(p){var a=ac[p.pid],tt=a.Lugar+a.Cruce+a.Ruta+a.palabra;return '<tr><td>'+dot(p)+esc(p.nombre)+'</td><td class="n">'+a.Lugar+'</td><td class="n">'+a.Cruce+'</td><td class="n">'+a.Ruta+'</td><td class="n">'+a.palabra+'</td><td class="n"><b>'+tt+'</b></td></tr>'}).join('')+'</tbody></table></div>';
+  // 3) marcador acumulado
+  var run={};ps.forEach(function(p){run[p.pid]=0});
+  var t3='<div class="scrollx"><table><thead><tr><th>Tras la ronda</th>'+ps.map(function(p){return '<th class="n">'+dot(p)+esc(p.nombre)+'</th>'}).join('')+'</tr></thead><tbody>'+
+    rondas.map(function(o){ps.forEach(function(p){var x=o.cel[p.pid];if(x)run[p.pid]+=(x.puntos||0)+(x.extra||0)});var mx=Math.max.apply(null,ps.map(function(p){return run[p.pid]}));
+      return '<tr><td>'+o.r+'</td>'+ps.map(function(p){return '<td class="n">'+(run[p.pid]===mx&&mx>0?'<b>'+run[p.pid]+'</b>':run[p.pid])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div><p class="muted" style="font-size:12px;margin:4px 0 0">En negritas, quien iba en primer lugar.</p>';
+  // 4) mejores respuestas
+  var mejor=[];rondas.forEach(function(o){ps.forEach(function(p){var x=o.cel[p.pid];if(x&&x.puntos>0)mejor.push({o:o,p:p,x:x})})});
+  mejor.sort(function(a,b){return b.x.puntos-a.x.puntos||a.o.r-b.o.r});
+  var t4=mejor.length?'<table><tbody>'+mejor.slice(0,8).map(function(m){return '<tr><td>'+dot(m.p)+esc(m.p.nombre)+'<br><span class="muted" style="font-size:12px">Ronda '+m.o.r+' \u00b7 '+esc(m.o.c.t)+' \u00b7 '+esc(m.x.det||'')+'</span></td><td class="n"><b>'+m.x.puntos+'</b></td></tr>'}).join('')+'</tbody></table>':'<p class="muted">Nadie sum\u00f3 puntos en las rondas.</p>';
+  return '<div style="margin:12px 0">'+det('d1','Puntos ronda por ronda',t1)+det('d2','Puntos por tipo de carta',t2)+det('d3','C\u00f3mo fue cambiando el marcador',t3)+det('d4','Mejores respuestas',t4)+'</div>'}
 function pFin(){var t=totalesPor(),ps=jugadoresQuePuntuan().slice().sort(function(a,b){return (t[b.pid]||0)-(t[a.pid]||0)}),h='<h2>\u00a1Se acab\u00f3 el juego!</h2>';
   if(ps.length){var top=t[ps[0].pid]||0,ganan=ps.filter(function(j){return (t[j.pid]||0)===top});h+='<p class="big">'+(ganan.length>1?'Empate: ':'Gana ')+ganan.map(function(j){return esc(j.nombre)}).join(' y ')+'</p>'}
   h+='<ol class="podium">'+ps.map(function(j,i){return '<li>'+dot(j)+esc(j.nombre)+' \u2014 <b>'+(t[j.pid]||0)+'</b> puntos</li>'}).join('')+'</ol>';
   h+='<p class="muted">Jugaron '+Math.min(S.ronda,total())+' rondas.</p>';
+  h+=detallesFin(ps);
   if(esHost())h+='<button class="btn primary block" id="btnCerrar">Cerrar la sala y empezar otra partida</button>';
   else h+='<button class="btn block" id="btnFinSalir">Volver al inicio</button>';
   return h}

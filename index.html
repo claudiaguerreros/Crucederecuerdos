@@ -453,10 +453,15 @@ function drawOverlay(dk){
   var mp=ptsMios();if(mp.length)pin(mp[0][0],mp[0][1],{color:ME.color,txt:(ME.nombre||'?')[0].toUpperCase(),r:14})
 }
 var CALLES_ESTADO='cargando';
-function datosTxt(){var d=$('datos');if(d)d.textContent='Versi\u00f3n 23-dic \u00b7 Cartas incluidas: '+DECK0.length+' \u00b7 Calles: '+CALLES_ESTADO}
-function cargarDefault(){var emb=document.getElementById('callesData'),j0=null;if(emb&&emb.textContent.length>100){try{j0=JSON.parse(emb.textContent)}catch(e){CALLES_ESTADO='error al leer las incluidas ('+e.message+')'}}
-  if(j0){if(callesVer==null){decodeCalles(j0);mapRedraw()}CALLES_ESTADO=calles.lineas.length+' tramos, '+calles.nombres.length+' nombres';datosTxt();return}
-  fetch('calles.json?v=20261223b',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){if(callesVer==null){decodeCalles(j);mapRedraw()}CALLES_ESTADO=calles.lineas.length+' tramos, '+calles.nombres.length+' nombres';datosTxt()}).catch(function(e){CALLES_ESTADO='no se pudieron leer ('+(e&&e.message||'error')+')';datosTxt();$('coord').textContent='No se pudo cargar el mapa de calles.'})}
+var CARTAS_ORIGEN='incluidas en la p\u00e1gina';
+function datosTxt(){var d=$('datos');if(d)d.textContent='Versi\u00f3n 24-dic \u00b7 Cartas ('+CARTAS_ORIGEN+'): '+DECK0.length+' \u00b7 Calles: '+CALLES_ESTADO}
+function cargarCartas(){return fetch('cartas.csv?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(function(b){var res=deckDeCSV(decodeMixed(b));if(res.deck&&res.deck.length){DECK0=res.deck;CARTAS_ORIGEN='cartas.csv del repositorio'}}).catch(function(){})}
+function usarCalles(j,origen){if(callesVer==null){decodeCalles(j);mapRedraw()}CALLES_ESTADO=calles.lineas.length+' tramos, '+calles.nombres.length+' nombres ('+origen+')';datosTxt()}
+function cargarDefault(){
+  function embebidas(){var emb=document.getElementById('callesData'),j0=null;if(emb&&emb.textContent.length>100){try{j0=JSON.parse(emb.textContent)}catch(e){CALLES_ESTADO='error al leer las incluidas ('+e.message+')'}}
+    if(j0){usarCalles(j0,'incluidas en la p\u00e1gina');return}
+    CALLES_ESTADO='no hay calles';datosTxt();$('coord').textContent='No se pudo cargar el mapa de calles.'}
+  fetch('calles.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){if(!j||!j.lineas||!j.nombres)throw new Error('formato');usarCalles(j,'calles.json del repositorio')}).catch(embebidas)}
 function initMap(){if(mapReady){resize();return}mapReady=true;resize();
   if(window.ResizeObserver)new ResizeObserver(resize).observe($('mapwrap'));window.addEventListener('resize',resize);
   if(!calles.lineas.length)cargarDefault();
@@ -594,7 +599,7 @@ $('btnPract').onclick=function(){if(!ME.pid)ME.pid=sanPid('p'+Math.random().toSt
 $('codigo').addEventListener('input',function(){this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')});
 $('codigo').addEventListener('keydown',function(e){if(e.key==='Enter')unirSala()});
 window.__cr={nCalles:function(){return calles.lineas.length},get S(){return S},get ME(){return ME}};
-datosTxt();cargarDefault();initNet();
+datosTxt();cargarDefault();cargarCartas().then(function(){datosTxt();initNet()});
 })();
 </script>
 </body>

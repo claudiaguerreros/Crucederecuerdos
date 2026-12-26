@@ -344,13 +344,17 @@ function puntuar(c,pts){
 function totalesPor(){var t={};JUG.forEach(function(j){t[j.pid]=0});Object.keys(RESP).forEach(function(k){var r=RESP[k];if(r.puntos==null)return;if(t[r.pid]==null)t[r.pid]=0;t[r.pid]+=(r.puntos||0)+(r.extra||0)});return t}
 
 /* ================= Acciones ================= */
+function xmur3(str){var h=1779033703^str.length,i;for(i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return function(){h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^=h>>>16)>>>0}}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function genSemilla(){return String(1000+Math.floor(Math.random()*9000))}
+function rngRonda(){var sm=S&&S.semilla?String(S.semilla).trim().toLowerCase():'';if(!sm)return Math.random;return mulberry32(xmur3(sm+'|'+(S.ronda+1))())}
 function genCodigo(){var A='ABCDEFGHJKMNPQRSTUVWXYZ',s='';for(var i=0;i<4;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
 function cajaDe(deck){return{xmin:-103.469,xmax:-103.36,ymin:25.485,ymax:25.597}}
 function nombreValido(){var n=$('nombre').value.trim();if(!n){$('homeMsg').textContent='Escribe tu nombre para entrar.';$('nombre').focus();return null}try{localStorage.setItem('cr_nombre',n)}catch(e){}ME.nombre=n;return n}
 function registrar(){var idx2=0;return jcol().get().then(function(sn){var mine=sn.docs.filter(function(d){return d.data().pid===ME.pid})[0];if(mine){ME.color=mine.data().color;return jcol().doc(ME.pid).set({pid:ME.pid,nombre:ME.nombre,color:ME.color,ts:Date.now()})}
   var used=sn.docs.map(function(d){return d.data().color});ME.color=COLORES.filter(function(c){return used.indexOf(c)<0})[0]||COLORES[sn.size%COLORES.length];return jcol().doc(ME.pid).set({pid:ME.pid,nombre:ME.nombre,color:ME.color,ts:Date.now()})})}
 function msgRed(e){var t=e&&e.type;if(t==='peer-unavailable')return'No encuentro la sala. Revisa el c\u00f3digo y que la narradora tenga la partida abierta.';if(t==='unavailable-id')return'Ese c\u00f3digo ya est\u00e1 en uso. Intenta de nuevo.';if(t==='timeout'||t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return'No hay conexi\u00f3n con el servicio de salas. Revisa tu internet e intenta de nuevo.';return'No se pudo conectar. Intenta de nuevo.'}
-function nuevaSala(){var deck=clone(DECK0);return{host:ME.pid,fase:'lobby',ronda:0,n:10,celda:1.6,hostJuega:false,fuente:'tuyo',deck:deck,caja:cajaDe(deck),usadas:[],ci:null,dado:null,creada:Date.now()}}
+function nuevaSala(){var deck=clone(DECK0);return{semilla:genSemilla(),host:ME.pid,fase:'lobby',ronda:0,n:10,celda:1.6,hostJuega:false,fuente:'tuyo',deck:deck,caja:cajaDe(deck),usadas:[],ci:null,dado:null,creada:Date.now()}}
 function crearSala(practica){
   if(!nombreValido())return;$('homeMsg').textContent='';
   if(practica){var prevDB=DB;DB=LocalDB(false);modoPractica=true;var code0=genCodigo();SALA=code0;var d0=nuevaSala();d0.hostJuega=true;
@@ -395,12 +399,12 @@ function setS(patch){return sref().update(patch)}
 function empezar(){setS({fase:'espera'})}
 function tirar(){
   if(rolling||!esHost())return;rolling=true;render();
-  setTimeout(function(){var usadas=(S.usadas||[]).slice(),dado,tipo,cands=[],i;
-    for(i=0;i<14&&!cands.length;i++){dado=1+Math.floor(Math.random()*6);tipo=dado<=2?'Lugar':dado<=4?'Cruce':'Ruta';S.deck.forEach(function(c,k){if(c.t===tipo&&usadas.indexOf(k)<0)cands.push(k)})}
+  setTimeout(function(){var R=rngRonda(),usadas=(S.usadas||[]).slice(),dado,tipo,cands=[],i;
+    for(i=0;i<14&&!cands.length;i++){dado=1+Math.floor(R()*6);tipo=dado<=2?'Lugar':dado<=4?'Cruce':'Ruta';S.deck.forEach(function(c,k){if(c.t===tipo&&usadas.indexOf(k)<0)cands.push(k)})}
     if(!cands.length){S.deck.forEach(function(c,k){if(usadas.indexOf(k)<0)cands.push(k)})}
     rolling=false;
     if(!cands.length){setS({fase:'fin'});return}
-    var ci=cands[Math.floor(Math.random()*cands.length)];usadas.push(ci);
+    var ci=cands[Math.floor(R()*cands.length)];usadas.push(ci);
     setS({fase:'juego',ronda:S.ronda+1,dado:dado||1,ci:ci,usadas:usadas})},900)}
 function revelar(){
   if(!esHost())return;var c=carta(),mult=esDorada()?2:1,ps=jugadoresQuePuntuan(),chain=Promise.resolve();
@@ -557,6 +561,7 @@ function pLobby(){var h='<h2>Sala '+esc(SALA)+'</h2>';
   if(esHost()){
     h+='<div class="card"><div class="field"><label for="selN">Rondas (m\u00e1s una ronda dorada final que vale doble)</label><select id="selN">'+[5,10,15].map(function(n){return '<option value="'+n+'"'+(S.n===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select></div>'+
       '<div class="field"><label for="selC">Tama\u00f1o de cada casilla</label><select id="selC">'+[1,1.6,2,3].map(function(n){return '<option value="'+n+'"'+(S.celda===n?' selected':'')+'>'+n+' km</option>'}).join('')+'</select></div>'+
+      '<div class="field"><label for="inSem">Semilla (para repetir o cambiar la partida)</label><div class="row" style="gap:8px"><input id="inSem" type="text" value="'+esc(S.semilla||'')+'" maxlength="30" style="flex:1"><button class="btn small" id="btnSem" type="button">Cambiar</button></div><p class="muted" style="font-size:12px;margin:4px 0 0">Con la misma semilla salen las mismas cartas en el mismo orden (con el mismo mazo y n\u00famero de rondas). <b>Para repetir</b> una partida, escribe la semilla que se mostr\u00f3 al final de aquella. <b>Para una distinta</b>, toca Cambiar.</p></div>'+
       '<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="chkHJ"'+(S.hostJuega?' checked':'')+'> Yo tambi\u00e9n juego (no ver\u00e9 la respuesta antes de revelar)</label></div>'+
       '<p class="muted" style="font-size:13px">Calles: <button class="btn small" id="btnCalles">Cargar mis calles</button><input type="file" id="fileCalles" accept=".json,.geojson,application/json" hidden> <span class="status" id="callesMsg">'+(S.callesV?'Tus calles est\u00e1n cargadas.':'Se usan tus calles de la p\u00e1gina.')+'</span></p><p class="muted" style="font-size:13px">Mazo '+(S.fuente==='ejemplo'?'de ejemplo':S.fuente==='archivo'?'de tu archivo':'de la familia')+': '+esc(conteo())+'. <button class="btn small" id="btnDeck">Cargar otro cartas.csv</button> <button class="btn small" id="btnEj">'+(S.fuente==='ejemplo'?'Volver a mi mazo':'Probar con el mazo de ejemplo')+'</button><input type="file" id="fileDeck" accept=".csv,text/csv,text/plain" hidden></p><p class="status" id="deckMsg"></p>'+
       '<button class="btn primary block" id="btnEmpezar"'+(jugadoresQuePuntuan().length?'':' disabled')+'>Empezar el juego</button>'+(jugadoresQuePuntuan().length?'':'<p class="muted" style="font-size:13px">Espera a que entre al menos una jugadora.</p>')}
@@ -642,6 +647,7 @@ function pFin(){var t=totalesPor(),ps=jugadoresQuePuntuan().slice().sort(functio
   if(ps.length){var top=t[ps[0].pid]||0,ganan=ps.filter(function(j){return (t[j.pid]||0)===top});h+='<p class="big">'+(ganan.length>1?'Empate: ':'Gana ')+ganan.map(function(j){return esc(j.nombre)}).join(' y ')+'</p>'}
   h+='<ol class="podium">'+ps.map(function(j,i){return '<li>'+dot(j)+esc(j.nombre)+' \u2014 <b>'+(t[j.pid]||0)+'</b> puntos</li>'}).join('')+'</ol>';
   h+='<p class="muted">Jugaron '+Math.min(S.ronda,total())+' rondas.</p>';
+  if(S.semilla)h+='<p class="muted" style="font-size:13px">Semilla de esta partida: <b>'+esc(S.semilla)+'</b>. Esc\u00edbela en la sala de espera de otra partida para <b>repetir</b> las mismas cartas en el mismo orden; si no, tendr\u00e1s una distinta.</p>';
   h+=detallesFin(ps);
   if(esHost())h+='<button class="btn primary block" id="btnCerrar">Cerrar la sala y empezar otra partida</button>';
   else h+='<button class="btn block" id="btnFinSalir">Volver al inicio</button>';
@@ -653,6 +659,8 @@ function bindPanel(){
   var bc=$('btnCalles'),fc=$('fileCalles');if(bc&&fc){bc.onclick=function(){fc.click()};fc.onchange=function(){var f=fc.files[0];if(!f)return;var m=$('callesMsg');m.textContent='Leyendo\u2026';f.text().then(function(t){var g=JSON.parse(t),obj=(g.lineas&&g.tipos)?g:geoACompacto(g,S.caja);if(!obj.lineas.length)throw new Error('vacio');m.textContent='Subiendo '+obj.lineas.length+' tramos\u2026';return subirCalles(obj,function(i,n){m.textContent='Subiendo calles '+i+'/'+n+'\u2026'})}).then(function(){var mm=$('callesMsg');if(mm)mm.textContent='Listo: calles cargadas.'}).catch(function(e){var mm=$('callesMsg');if(mm)mm.textContent=e&&e.message==='proj'?'Ese GeoJSON no est\u00e1 en lon/lat. En R: st_transform(vias, 4326).':e&&e.message==='vacio'?'No hay calles dentro de la caja.':'No se pudo leer o subir el archivo.'});fc.value=''}}
   var n=$('selN');if(n)n.onchange=function(){setS({n:parseInt(n.value,10)})};
   var cc=$('selC');if(cc)cc.onchange=function(){setS({celda:parseFloat(cc.value)})};
+  var isem=$('inSem');if(isem)isem.onchange=function(){var v=isem.value.trim();setS({semilla:v||genSemilla()})};
+  var bsem=$('btnSem');if(bsem)bsem.onclick=function(){setS({semilla:genSemilla()})};
   var hj=$('chkHJ');if(hj)hj.onchange=function(){setS({hostJuega:hj.checked})};
   document.querySelectorAll('[data-palabra]').forEach(function(b){b.onclick=function(){bonoPalabra(b.getAttribute('data-palabra'))}});
   var be=$('btnEj');if(be)be.onclick=function(){var ej=S.fuente!=='ejemplo',dk=clone(ej?DECKEJ:DECK0);setS({deck:dk,fuente:ej?'ejemplo':'tuyo',usadas:[]})};

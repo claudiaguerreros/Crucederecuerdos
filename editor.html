@@ -424,13 +424,19 @@ var saveT=0;function save(){var snap={cartas:st.cartas,caja:st.caja,celda:st.cel
 function restore(d){if(!d||!d.cartas)return;st.cartas=d.cartas;if(!window.EDITOR_CFG){if(d.caja)st.caja=d.caja;if(d.celda)st.celda=d.celda;if(d.view)st.view=d.view}}
 
 function sigDe(t){var h=0,i;for(i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h}
+function avisoCsv(msg,si,no){var old=document.getElementById('avisoCsv');if(old)old.remove();var d=document.createElement('div');d.id='avisoCsv';
+  d.style.cssText='position:fixed;z-index:99;left:50%;top:12px;transform:translateX(-50%);max-width:92vw;background:#f1ead7;color:#0f3d3e;border:2px solid #f2b134;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.4);font:15px/1.35 system-ui,sans-serif';
+  d.innerHTML='<div style="margin-bottom:8px">'+msg+'</div>';
+  function bt(t,f,p){var x=document.createElement('button');x.textContent=t;x.style.cssText='margin-right:8px;padding:7px 12px;border-radius:8px;border:1px solid #0f3d3e;font-weight:600;cursor:pointer;background:'+(p?'#0f3d3e':'#fff')+';color:'+(p?'#f1ead7':'#0f3d3e');x.onclick=function(){d.remove();f()};d.appendChild(x)}
+  bt('Cargar las nuevas',si,true);bt('Seguir con las mías',no,false);document.body.appendChild(d)}
 function cargarCartasRepo(){
-  fetch('cartas.csv?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){return decodeMixed(b)})
-  .catch(function(){var e=document.getElementById('cartasCsv');if(e&&e.textContent.trim())return e.textContent;throw 0})
-  .then(function(txt){var sig=sigDe(txt),last=null;try{last=localStorage.getItem('editor_csv_sig')}catch(e){}
-    if(st.cartas.length&&last!==sig){if(!confirm('Hay un cartas.csv nuevo ('+(parseCSV(txt).length-1)+' filas aprox.).\n\n\u00bfCargarlo y reemplazar las cartas que tienes ahora en el editor?\n\nAceptar = cargar el nuevo. Cancelar = seguir con lo que tienes.')){try{localStorage.setItem('editor_csv_sig',sig)}catch(e){}return}}
-    var n=importCSV(txt);try{localStorage.setItem('editor_csv_sig',sig)}catch(e){}
-    if(n){fitAll();afterChange(true);setMsgTop(n+' cartas cargadas de cartas.csv')}}).catch(function(){})}
+  fetch('cartas.csv?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){return {txt:decodeMixed(b),de:'cartas.csv del repositorio'}})
+  .catch(function(){var e=document.getElementById('cartasCsv');if(e&&e.textContent.trim()&&e.textContent.trim()!=='/*CARTAS*/')return {txt:e.textContent,de:'las incluidas en esta p\u00e1gina'};throw 0})
+  .then(function(o){var txt=o.txt,sig=sigDe(txt),last=null;try{last=localStorage.getItem('editor_csv_sig')}catch(e){}
+    function guardarSig(){try{localStorage.setItem('editor_csv_sig',sig)}catch(e){}}
+    function aplicar(){var n=importCSV(txt);guardarSig();if(n){fitAll();afterChange(true);setMsgTop(n+' cartas cargadas de '+o.de)}else setMsgTop('No se encontraron cartas en '+o.de)}
+    if(st.cartas.length&&last!==sig){avisoCsv('Hay un <b>cartas.csv nuevo</b> ('+o.de+'). Ahora el editor tiene '+st.cartas.length+' cartas.<br>\u00bfCargar las nuevas y reemplazar las del editor?',aplicar,guardarSig);return}
+    aplicar()}).catch(function(){})}
 /* ---------- arranque ---------- */
 function start(data){
   if(window.EDITOR_CFG){st.caja=window.EDITOR_CFG.caja;st.celda=window.EDITOR_CFG.celda;CAJA_CFG=JSON.parse(JSON.stringify(st.caja));st.view={cx:(st.caja.xmin+st.caja.xmax)/2,cy:(st.caja.ymin+st.caja.ymax)/2,s:9000}}
